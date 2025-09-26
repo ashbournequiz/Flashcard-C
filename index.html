@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Flashcard Flip Game — Words starting with C</title>
+  <style>
+    :root{
+      --bg:#fffde7; /* pale yellow background */
+      --card:#ffffff; /* white cards */
+      --accent:#2563eb;
+      --muted:#475569;
+      --glass: rgba(0,0,0,0.04)
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); color:#111827}
+    .app{width:100%; max-width:960px; padding:28px}
+    header{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px}
+    header h1{font-size:20px;margin:0}
+    .controls{display:flex; gap:8px; flex-wrap:wrap}
+    button{background:var(--glass); border:1px solid rgba(0,0,0,0.08); color:inherit; padding:8px 12px; border-radius:10px; cursor:pointer}
+    button.ghost{background:transparent}
+    .layout{display:grid; grid-template-columns: 1fr 320px; gap:20px}
+    @media (max-width:880px){.layout{grid-template-columns:1fr}}
+    /* Card */
+    .card-wrap{display:flex; align-items:center; justify-content:center; min-height:380px}
+    .card{width:100%; max-width:640px; height:320px; perspective:1200px}
+    .inner{position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform .7s cubic-bezier(.2,.9,.3,1)}
+    .inner.flipped{transform:rotateY(180deg)}
+    .face{position:absolute; inset:0; backface-visibility:hidden; border-radius:16px; display:flex; flex-direction:column; padding:28px; box-shadow:0 6px 20px rgba(0,0,0,0.15); border:1px solid rgba(0,0,0,0.08); background:var(--card)}
+    .front{}
+    .back{transform:rotateY(180deg)}
+    .word{font-size:34px; font-weight:700; letter-spacing:-0.02em}
+    .definition{margin-top:12px; font-size:16px; color:var(--muted)}
+    .meta{margin-top:auto; display:flex; gap:8px; align-items:center}
+    .pill{background:rgba(0,0,0,0.05); padding:6px 10px; border-radius:999px; font-size:13px}
+
+    /* Sidebar */
+    aside{background:rgba(255,255,255,0.7); border-radius:12px; padding:16px; min-height:320px; box-shadow:0 4px 12px rgba(0,0,0,0.1)}
+    .progress{display:flex; align-items:center; gap:12px}
+    .progress-bar{flex:1; height:10px; background:rgba(0,0,0,0.05); border-radius:999px; overflow:hidden}
+    .progress-bar > i{display:block; height:100%; background:linear-gradient(90deg,var(--accent), #22c55e); width:0%}
+    .list{margin-top:12px; max-height:180px; overflow:auto}
+    .list-item{display:flex; justify-content:space-between; padding:8px 6px; border-bottom:1px solid rgba(0,0,0,0.05); font-size:14px}
+    .tag-known{color:#16a34a}
+    footer{margin-top:18px; display:flex; gap:8px; align-items:center; justify-content:space-between}
+    .small{font-size:13px; color:var(--muted)}
+    .hint{opacity:0.9; font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Flashcard Flip Game — Words starting with <strong>C</strong></h1>
+      <div class="controls">
+        <button id="shuffleBtn">Shuffle</button>
+        <button id="prevBtn">◀ Prev</button>
+        <button id="flipBtn">Flip</button>
+        <button id="nextBtn">Next ▶</button>
+        <button id="markKnownBtn">Mark Known</button>
+        <button id="resetBtn">Reset Progress</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <main>
+        <div class="card-wrap">
+          <div class="card" role="application" aria-label="flashcard">
+            <div class="inner" id="inner">
+              <div class="face front">
+                <div class="word" id="word">Capacity</div>
+                <div class="definition" id="hint">Click or press space to flip the card.</div>
+                <div class="meta">
+                  <div class="pill" id="indexPill">1 / 60</div>
+                  <div class="pill" id="statusPill">Unknown</div>
+                </div>
+              </div>
+              <div class="face back">
+                <div style="font-size:16px; font-weight:600;">Definition</div>
+                <div class="definition" id="definition">The ability to do something; the amount something can hold</div>
+                <div class="meta">
+                  <div class="pill" id="sourcePill">Source: User list</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <aside>
+        <div class="progress">
+          <div style="min-width:80px">Progress</div>
+          <div class="progress-bar" aria-hidden="true"><i id="progFill"></i></div>
+          <div style="min-width:60px; text-align:right" id="progressText">0/60</div>
+        </div>
+
+        <div class="list" id="list">
+          <!-- populated by JS -->
+        </div>
+
+        <footer>
+          <div class="small">Known: <strong id="knownCount">0</strong></div>
+          <div class="small hint">Use ← / → to navigate, Space or Enter to flip.</div>
+        </footer>
+      </aside>
+    </div>
+  </div>
+
+<script>
+// --- Full JavaScript logic ---
+// Cards data
+const CARDS = [
+  {w:"Capacity", d:"The ability to do something; the amount something can hold"},
+  {w:"Category", d:"A group of things that are similar"},
+  {w:"Cease", d:"To stop."},
+  {w:"Circumstance", d:"A situation or condition"},
+  {w:"Cite", d:"To mention something as proof or an example"},
+  {w:"Civil", d:"Related to citizens or society (not military or religious)"},
+  {w:"Clarify", d:"To make something easier to understand."},
+  {w:"Classic", d:"Well-known and of high quality, often lasting a long time."},
+  {w:"Clause", d:"A part of a sentence; rule in a contract"},
+  {w:"Coherent", d:"Clear and easy to understand."},
+  {w:"Coincide", d:"To happen at the same time."},
+  {w:"Collapse", d:"To fall down or fail suddenly."},
+  {w:"Colleague", d:"A person you work with."},
+  {w:"Commence", d:"To start."},
+  {w:"Comment", d:"A spoken or written opinion"},
+  {w:"Commission", d:"A group given a task, or money paid for selling something"},
+  {w:"Commit", d:"To promise to do something, or to do something seriously"},
+  {w:"Commitment", d:"Making a promise "},
+  {w:"Commodity", d:"A product that can be bought and sold."},
+  {w:"Compatible", d:"Able to work well together."},
+  {w:"Compensate", d:"To give something (like money or help) to make up for something bad"},
+  {w:"Compile", d:"To collect information from different places into one."},
+  {w:"Complement", d:"Something that goes well with or completes something else."},
+  {w:"Complex", d:"Complicated or hard to understand"},
+  {w:"Component", d:"A part of something"},
+  {w:"Compound", d:"Made of two or more parts joined together"},
+  {w:"Comprehensive", d:"Covering everything; complete."},
+  {w:"Comprise", d:"To include or be made up of parts."},
+  {w:"Compute", d:"To calculate or work out"},
+  {w:"Conceive", d:"To think of or imagine something."},
+  {w:"Conclude", d:"To finish or decide something"},
+  {w:"Concurrent", d:"Happening at the same time."},
+  {w:"Conduct", d:"To lead or do something"},
+  {w:"Confer", d:"To talk and exchange ideas, often to make a decision"},
+  {w:"Confine", d:"To keep something within limits."},
+  {w:"Confirm", d:"To show or say that something is true."},
+  {w:"Conflict", d:"A fight, problem, or disagreement between people or ideas"},
+  {w:"Conform", d:"To follow rules or match others’ behavior."},
+  {w:"Consent", d:"To give permission"},
+  {w:"Consequent", d:"Happening as a result"},
+  {w:"Considerable", d:"A large amount or very noticeable"},
+  {w:"Consist", d:"to be made up of"},
+  {w:"Constant", d:"Happening all the time or staying the same"},
+  {w:"Constitute", d:"forms a part of a whole"},
+  {w:"Constrain", d:"To limit or control something"},
+  {w:"Construct", d:"To build something"},
+  {w:"Consult", d:"To ask someone for advice or information"},
+  {w:"Consume", d:"To use or eat something"},
+  {w:"Contemporary", d:"From the present time; modern."},
+  {w:"Context", d:"the conditions that form the environment/setting of an idea or event"},
+  {w:"Contract", d:"a legal agreement"},
+  {w:"Contradict", d:"To say the opposite of something."},
+  {w:"Contrary", d:"Opposite in nature or meaning."},
+  {w:"Contrast", d:"To show how things are different"},
+  {w:"Contribute", d:"To give or add something"},
+  {w:"Controversy", d:"A strong disagreement."},
+  {w:"Convene", d:"To bring people together for a meeting"},
+  {w:"Converse", d:"The opposite."},
+  {w:"Convert", d:"To change from one form to another."},
+  {w:"Convince", d:"To make someone believe or agree with you."},
+  {w:"Cooperate", d:"To work together with someone"},
+  {w:"Coordinate", d:"To organise people or things so they work well together"},
+  {w:"Core", d:"The most important or central part"},
+  {w:"Corporate", d:"Related to a company or business"},
+  {w:"Correspond", d:"To match or be similar; to exchange letters/messages"},
+  {w:"Credit", d:"Recognition or praise; money on an account"},
+  {w:"Criteria", d:"Rules or standards used to judge something"},
+  {w:"Crucial", d:"Very important."},
+  {w:"Culture", d:"The beliefs, customs, and art of a group of people"}
+];
+
+let idx = 0;
+let order = CARDS.map((_,i)=>i);
+let flipped = false;
+const STORAGE_KEY = 'flashcards_c_known_v1';
+let known = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+
+const inner = document.getElementById('inner');
+const wordEl = document.getElementById('word');
+const hintEl = document.getElementById('hint');
+const defEl = document.getElementById('definition');
+const indexPill = document.getElementById('indexPill');
+const statusPill = document.getElementById('statusPill');
+const progFill = document.getElementById('progFill');
+const progressText = document.getElementById('progressText');
+const knownCountEl = document.getElementById('knownCount');
+const listEl = document.getElementById('list');
+
+document.getElementById('shuffleBtn').addEventListener('click', ()=>{shuffleOrder(); render();});
+document.getElementById('prevBtn').addEventListener('click', ()=>{prevCard();});
+document.getElementById('nextBtn').addEventListener('click', ()=>{nextCard();});
+document.getElementById('flipBtn').addEventListener('click', ()=>{toggleFlip();});
+document.getElementById('markKnownBtn').addEventListener('click', ()=>{toggleKnown();});
+document.getElementById('resetBtn').addEventListener('click', ()=>{if(confirm('Reset known marks?')){known = {}; localStorage.removeItem(STORAGE_KEY); renderList(); render();}});
+
+window.addEventListener('keydown', (e)=>{
+  if(e.key === 'ArrowRight') nextCard();
+  if(e.key === 'ArrowLeft') prevCard();
+  if(e.key === ' ' || e.key === 'Spacebar' || e.key === 'Enter') { e.preventDefault(); toggleFlip(); }
+});
+
+document.querySelector('.card').addEventListener('click', (e)=>{
+  if(e.target.tagName.toLowerCase() === 'button') return;
+  toggleFlip();
+});
+
+function render(){
+  const card = CARDS[order[idx]];
+  wordEl.textContent = card.w;
+  defEl.textContent = card.d;
+  hintEl.textContent = 'Click or press Space to flip the card.';
+  indexPill.textContent = `${idx+1} / ${CARDS.length}`;
+  const k = known[card.w] === true;
+  statusPill.textContent = k ? 'Known' : 'Unknown';
+  statusPill.style.color = k ? '#16a34a' : 'var(--muted)';
+  progressText.textContent = `${Object.keys(known).filter(k=>known[k]).length}/${CARDS.length}`;
+  const pct = Math.round((Object.keys(known).filter(k=>known[k]).length / CARDS.length) * 100);
+  progFill.style.width = pct + '%';
+  knownCountEl.textContent = Object.keys(known).filter(k=>known[k]).length;
+  if(flipped){ inner.classList.remove('flipped'); flipped = false; }
+  renderList();
+}
+
+function renderList(){
+  listEl.innerHTML = '';
+  order.forEach((i,pos)=>{
+    const card = CARDS[i];
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.innerHTML = `<div style="display:flex;gap:8px;align-items:center"><strong>${pos+1}.</strong> ${card.w}</div><div>${known[card.w] ? '<span class="tag-known">✓</span>' : ''}</div>`;
+    div.addEventListener('click', ()=>{ idx = pos; render();});
+    listEl.appendChild(div);
+  });
+}
+
+function toggleFlip(){
+  flipped = !flipped;
+  if(flipped) inner.classList.add('flipped'); else inner.classList.remove('flipped');
+}
+
+function nextCard(){ idx = (idx + 1) % order.length; render(); }
+function prevCard(){ idx = (idx - 1 + order.length) % order.length; render(); }
+
+function shuffleOrder(){
+  for(let i=order.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+  idx = 0;
+}
+
+function toggleKnown(){
+  const card = CARDS[order[idx]];
+  known[card.w] = !known[card.w];
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(known));
+  render();
+}
+
+// Initialize
+render();
+</script>
+</body>
+</html>
